@@ -28,6 +28,11 @@
         .loader { border: 4px solid #f3f3f3; border-top: 4px solid #990000; border-radius: 50%; width: 30px; height: 30px; animation: spin 1s linear infinite; }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
         #loading-overlay { display: none; background: rgba(255, 255, 255, 0.8); }
+        /* สกอร์บาร์ที่สวยขึ้นสำหรับ Modal */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; rounded-lg; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
     </style>
 </head>
 <body class="text-gray-800 flex flex-col min-h-screen">
@@ -35,6 +40,15 @@
     <div id="loading-overlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center">
         <div class="loader mb-4"></div>
         <p class="text-ptc font-semibold">กำลังประมวลผล...</p>
+    </div>
+
+    <div id="day-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 px-4">
+        <div class="bg-white rounded-lg p-6 w-full max-w-lg shadow-xl relative max-h-[85vh] flex flex-col transform transition-all">
+            <button onclick="closeDayModal()" class="absolute top-4 right-4 text-gray-400 hover:text-red-500 transition"><i class="fa-solid fa-times text-xl"></i></button>
+            <h3 id="day-modal-title" class="text-xl font-bold text-ptc mb-4 border-b pb-3"><i class="fa-regular fa-calendar-check mr-2"></i>รายละเอียดวันที่</h3>
+            <div id="day-modal-content" class="overflow-y-auto flex-grow space-y-3 pr-2">
+                </div>
+        </div>
     </div>
 
     <header class="bg-ptc text-white shadow-md">
@@ -75,16 +89,17 @@
                     <div class="flex justify-between items-center mb-6">
                         <h2 class="text-xl font-bold text-ptc"><i class="fa-regular fa-calendar-days mr-2"></i>ปฏิทินการจอง</h2>
                         <div class="flex gap-4 items-center">
-                            <button onclick="changeMonth(-1)" class="text-gray-600 hover:text-ptc p-2"><i class="fa-solid fa-chevron-left"></i></button>
+                            <button onclick="changeMonth(-1)" class="text-gray-600 hover:text-ptc p-2 transition"><i class="fa-solid fa-chevron-left"></i></button>
                             <span id="calendar-month-year" class="font-bold w-32 text-center text-lg">เดือน ปี</span>
-                            <button onclick="changeMonth(1)" class="text-gray-600 hover:text-ptc p-2"><i class="fa-solid fa-chevron-right"></i></button>
+                            <button onclick="changeMonth(1)" class="text-gray-600 hover:text-ptc p-2 transition"><i class="fa-solid fa-chevron-right"></i></button>
                         </div>
                     </div>
                     <div class="grid grid-cols-7 gap-2 text-center font-semibold text-gray-600 mb-2 text-sm sm:text-base">
-                        <div>อา.</div><div>จ.</div><div>อ.</div><div>พ.</div><div>พฤ.</div><div>ศ.</div><div>ส.</div>
+                        <div class="text-red-600">อา.</div><div>จ.</div><div>อ.</div><div>พ.</div><div>พฤ.</div><div>ศ.</div><div class="text-blue-600">ส.</div>
                     </div>
                     <div id="calendar-grid" class="grid grid-cols-7 gap-1 sm:gap-2">
                         </div>
+                    <p class="text-xs text-gray-400 mt-4 text-center"><i class="fa-solid fa-hand-pointer mr-1"></i> คลิกที่วันที่เพื่อดูรายละเอียดการจองและวันหยุด</p>
                 </div>
             </div>
         </section>
@@ -197,18 +212,36 @@
         
         let globalData = [];
         let currentDate = new Date();
-        let isAdminAuthenticated = false; // ตัวแปรเก็บสถานะการยืนยันตัวตนแอดมิน
+        let isAdminAuthenticated = false;
+
+        // ข้อมูลวันหยุด (รูปแบบเดือน-วัน MM-DD)
+        const thaiHolidays = {
+            "01-01": "วันขึ้นปีใหม่",
+            "04-06": "วันจักรี",
+            "04-13": "วันสงกรานต์",
+            "04-14": "วันสงกรานต์",
+            "04-15": "วันสงกรานต์",
+            "05-01": "วันแรงงานแห่งชาติ",
+            "05-04": "วันฉัตรมงคล",
+            "06-03": "วันเฉลิมฯ พระราชินี",
+            "07-28": "วันเฉลิมฯ ร.10",
+            "08-12": "วันแม่แห่งชาติ",
+            "10-13": "วันนวมินทรมหาราช",
+            "10-23": "วันปิยมหาราช",
+            "12-05": "วันพ่อแห่งชาติ",
+            "12-10": "วันรัฐธรรมนูญ",
+            "12-31": "วันสิ้นปี"
+        };
 
         // 1. Navigation
         function switchTab(tabId) {
-            // ระบบตรวจสอบรหัสผ่านเมื่อกดแท็บแอดมิน
             if (tabId === 'admin' && !isAdminAuthenticated) {
                 const password = prompt("กรุณากรอกรหัสผ่านเพื่อเข้าสู่ระบบผู้ดูแล:");
                 if (password !== "ptl1234") {
                     alert("รหัสผ่านไม่ถูกต้อง!");
-                    return; // ยกเลิกการเปลี่ยนหน้า
+                    return;
                 }
-                isAdminAuthenticated = true; // ยืนยันสำเร็จ (ไม่ต้องกรอกอีกจนกว่าจะรีเฟรชหน้าเว็บ)
+                isAdminAuthenticated = true;
             }
 
             document.querySelectorAll('section').forEach(sec => sec.classList.add('hidden'));
@@ -261,7 +294,6 @@
 
             globalData.forEach(item => {
                 if(item.Status === 'อนุญาต' || item.Status === 'รอดำเนินการ') count++;
-                // แสดงรายการที่ไม่ถูกยกเลิกและยังไม่เสร็จสิ้น (แบบย่อ)
                 if(item.Status !== 'ยกเลิก') {
                     const dStart = new Date(item.StartDateTime).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
                     const color = getStatusColor(item.Status);
@@ -302,6 +334,10 @@
             }
 
             for (let day = 1; day <= daysInMonth; day++) {
+                // เช็ควันหยุด
+                const monthDayStr = `${String(month+1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const isHoliday = thaiHolidays[monthDayStr];
+
                 // หาการจองในวันนี้
                 const todaysBookings = globalData.filter(item => {
                     if(!item.StartDateTime) return false;
@@ -310,20 +346,108 @@
                 });
 
                 let badges = '';
+                if(isHoliday) {
+                    badges += `<div class="text-[9px] sm:text-[10px] text-red-700 bg-red-100 font-bold rounded px-1 mt-1 truncate" title="${isHoliday}"><i class="fa-solid fa-star text-[8px] mr-1"></i>หยุด</div>`;
+                }
+
                 todaysBookings.forEach(b => {
                     const color = getStatusColor(b.Status);
                     badges += `<div class="text-[9px] sm:text-[10px] text-white rounded px-1 mt-1 truncate" style="background-color: ${color}" title="${b.Room} - ${b.Topic}">${b.Room}</div>`;
                 });
 
                 const isToday = (day === new Date().getDate() && month === new Date().getMonth() && year === new Date().getFullYear());
-                const bgClass = isToday ? 'bg-red-50 border-ptc border-2' : 'bg-white border-gray-100';
+                let bgClass = 'bg-white border-gray-100 hover:bg-gray-50';
+                let textClass = 'text-gray-600';
+
+                if (isToday) {
+                    bgClass = 'bg-red-50 border-ptc border-2 hover:bg-red-100';
+                    textClass = 'font-bold text-ptc';
+                } else if (isHoliday) {
+                    textClass = 'font-bold text-red-600';
+                }
 
                 grid.innerHTML += `
-                    <div class="p-1 sm:p-2 border rounded min-h-[60px] sm:min-h-[80px] ${bgClass} overflow-hidden">
-                        <div class="text-right text-xs sm:text-sm ${isToday ? 'font-bold text-ptc' : 'text-gray-600'}">${day}</div>
+                    <div onclick="showDayDetails(${year}, ${month}, ${day})" class="p-1 sm:p-2 border rounded min-h-[60px] sm:min-h-[85px] cursor-pointer transition overflow-hidden ${bgClass}">
+                        <div class="text-right text-xs sm:text-sm ${textClass}">${day}</div>
                         ${badges}
                     </div>
                 `;
+            }
+        }
+
+        // ==========================================
+        // ส่วนของ Modal แสดงรายละเอียดรายวัน
+        // ==========================================
+        function closeDayModal() {
+            document.getElementById('day-modal').classList.add('hidden');
+        }
+
+        function showDayDetails(year, month, day) {
+            const thaiDateStr = new Date(year, month, day).toLocaleDateString('th-TH', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            document.getElementById('day-modal-title').innerHTML = `<i class="fa-regular fa-calendar-check mr-2"></i>${thaiDateStr}`;
+            
+            const content = document.getElementById('day-modal-content');
+            content.innerHTML = '';
+            let hasContent = false;
+
+            // ตรวจสอบว่าเป็นวันหยุดหรือไม่
+            const monthDayStr = `${String(month+1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            if (thaiHolidays[monthDayStr]) {
+                content.innerHTML += `
+                    <div class="bg-red-50 text-red-700 border border-red-200 p-3 rounded-lg mb-4 flex items-center shadow-sm">
+                        <i class="fa-solid fa-calendar-star text-2xl mr-3"></i>
+                        <div>
+                            <span class="block text-xs uppercase tracking-wider font-bold opacity-70">วันหยุดราชการ</span>
+                            <span class="block font-bold text-lg">${thaiHolidays[monthDayStr]}</span>
+                        </div>
+                    </div>
+                `;
+                hasContent = true;
+            }
+
+            // ตรวจสอบการจอง
+            const todaysBookings = globalData.filter(item => {
+                if(!item.StartDateTime) return false;
+                const bDate = new Date(item.StartDateTime);
+                return bDate.getFullYear() === year && bDate.getMonth() === month && bDate.getDate() === day && item.Status !== 'ยกเลิก';
+            });
+
+            if (todaysBookings.length > 0) {
+                todaysBookings.forEach(item => {
+                    const start = new Date(item.StartDateTime).toLocaleTimeString('th-TH', {hour: '2-digit', minute:'2-digit'});
+                    const end = new Date(item.EndDateTime).toLocaleTimeString('th-TH', {hour: '2-digit', minute:'2-digit'});
+                    const color = getStatusColor(item.Status);
+                    
+                    content.innerHTML += `
+                        <div class="border-l-4 p-4 bg-gray-50 rounded-lg shadow-sm border border-gray-100" style="border-left-color: ${color}">
+                            <div class="font-bold text-gray-800 text-lg mb-1">${item.Topic}</div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+                                <div class="text-sm text-gray-600"><i class="fa-regular fa-clock text-ptc mr-1 w-4 text-center"></i> ${start} - ${end} น.</div>
+                                <div class="text-sm text-gray-600"><i class="fa-solid fa-door-open text-ptc mr-1 w-4 text-center"></i> ${item.Room}</div>
+                                <div class="text-sm text-gray-600"><i class="fa-solid fa-user text-ptc mr-1 w-4 text-center"></i> ${item.Name}</div>
+                                <div class="text-sm text-gray-600"><i class="fa-solid fa-users text-ptc mr-1 w-4 text-center"></i> ผู้เข้าร่วม ${item.Attendees} คน</div>
+                            </div>
+                            <div class="mt-3">
+                                <span class="text-xs text-white px-3 py-1 rounded-full font-medium shadow-sm" style="background-color: ${color}">${item.Status}</span>
+                            </div>
+                        </div>
+                    `;
+                });
+                hasContent = true;
+            }
+
+            if (!hasContent) {
+                content.innerHTML += `<div class="text-gray-400 text-center py-8 flex flex-col items-center"><i class="fa-regular fa-calendar-xmark text-4xl mb-2 opacity-50"></i><p>ไม่มีรายการจองและไม่ใช่วันหยุด</p></div>`;
+            }
+
+            document.getElementById('day-modal').classList.remove('hidden');
+        }
+
+        // ปิด Modal เมื่อคลิกพื้นที่ว่างข้างนอก
+        window.onclick = function(event) {
+            const modal = document.getElementById('day-modal');
+            if (event.target == modal) {
+                closeDayModal();
             }
         }
 
@@ -390,13 +514,13 @@
                 const end = new Date(item.EndDateTime).toLocaleString('th-TH', {dateStyle:'short', timeStyle:'short'});
                 
                 tbody.innerHTML += `
-                    <tr class="border-b hover:bg-gray-50">
+                    <tr class="border-b hover:bg-gray-50 transition">
                         <td class="p-3 align-top">${reqDate}</td>
                         <td class="p-3 align-top"><b>${item.Name}</b><br><span class="text-xs text-gray-500">${item.Department}</span><br><span class="text-xs text-gray-400"><i class="fa-solid fa-phone text-[10px]"></i> ${item.Phone}</span></td>
                         <td class="p-3 align-top">${item.Room}<br><span class="text-xs text-gray-500">ผู้เข้าร่วม: ${item.Attendees} คน</span></td>
                         <td class="p-3 text-xs align-top">${start} -<br>${end}</td>
                         <td class="p-3 align-top">
-                            <select onchange="updateStatus('${item.ID}', this.value)" class="border p-1 rounded text-xs outline-none focus:ring-1 focus:ring-ptc bg-white w-full">
+                            <select onchange="updateStatus('${item.ID}', this.value)" class="border p-1 rounded text-xs outline-none focus:ring-1 focus:ring-ptc bg-white w-full shadow-sm">
                                 ${['รอดำเนินการ', 'อนุญาต', 'เเก้ไข', 'เสร็จสิ้น', 'ยกเลิก'].map(opt => 
                                     `<option value="${opt}" ${item.Status === opt ? 'selected' : ''}>${opt}</option>`
                                 ).join('')}
@@ -454,15 +578,14 @@
             }
         }
 
-        // 8. CSV Export (Client Side)
+        // 8. CSV Export
         function exportCSV() {
             if(globalData.length === 0) return alert('ยังไม่มีข้อมูลสำหรับดาวน์โหลด');
             
-            // เลือกและแปลหัวคอลัมน์ให้เป็นภาษาไทย
             const headers = ["ไอดี", "วันที่ทำรายการ", "ชื่อ-สกุล", "ที่อยู่", "เบอร์โทร", "แผนก/กลุ่มงาน", "หัวข้อประชุม", "จำนวนผู้เข้าร่วม", "ห้องประชุม", "เริ่มเวลา", "สิ้นสุดเวลา", "สถานะ"];
             const rawHeaders = Object.keys(globalData[0]);
             
-            let csvContent = "\uFEFF" + headers.join(",") + "\n"; // Add BOM for Thai Excel support
+            let csvContent = "\uFEFF" + headers.join(",") + "\n";
             
             globalData.forEach(obj => {
                 const row = rawHeaders.map(header => {
