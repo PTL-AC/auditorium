@@ -197,9 +197,20 @@
         
         let globalData = [];
         let currentDate = new Date();
+        let isAdminAuthenticated = false; // ตัวแปรเก็บสถานะการยืนยันตัวตนแอดมิน
 
         // 1. Navigation
         function switchTab(tabId) {
+            // ระบบตรวจสอบรหัสผ่านเมื่อกดแท็บแอดมิน
+            if (tabId === 'admin' && !isAdminAuthenticated) {
+                const password = prompt("กรุณากรอกรหัสผ่านเพื่อเข้าสู่ระบบผู้ดูแล:");
+                if (password !== "ptl1234") {
+                    alert("รหัสผ่านไม่ถูกต้อง!");
+                    return; // ยกเลิกการเปลี่ยนหน้า
+                }
+                isAdminAuthenticated = true; // ยืนยันสำเร็จ (ไม่ต้องกรอกอีกจนกว่าจะรีเฟรชหน้าเว็บ)
+            }
+
             document.querySelectorAll('section').forEach(sec => sec.classList.add('hidden'));
             document.querySelectorAll('.tab-btn').forEach(btn => {
                 btn.classList.remove('active', 'border-white', 'text-white', 'bg-crimson-900');
@@ -226,7 +237,9 @@
                     globalData = res.data;
                     renderDashboard();
                     renderCalendar();
-                    renderAdminTable();
+                    if(document.getElementById('view-admin').classList.contains('hidden') === false) {
+                        renderAdminTable();
+                    }
                 } else {
                     console.error('API Error: ', res.message);
                 }
