@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบจองห้องประชุม วิทยาลัยเทคนิคพัทลุง</title>
+    <link rel="icon" href="https://img5.pic.in.th/file/secure-sv1/att.fhD8kpe1bBQLSx0r-DvkM1SdXiVCbJxY-2Lz5gMQjuI.jpeg">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        crimson: { 500: '#b91c1c', 700: '#990000', 900: '#7f1d1d' },
+                        ptc: '#990000' // เลือดหมู
+                    },
+                    fontFamily: { sans: ['Sarabun', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Sarabun', sans-serif; background-color: #f8fafc; }
+        .tab-btn.active { border-bottom: 4px solid #990000; color: #990000; font-weight: bold; }
+        .loader { border: 4px solid #f3f3f3; border-top: 4px solid #990000; border-radius: 50%; width: 30px; height: 30px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        #loading-overlay { display: none; background: rgba(255, 255, 255, 0.8); }
+    </style>
+</head>
+<body class="text-gray-800 flex flex-col min-h-screen">
+
+    <div id="loading-overlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center">
+        <div class="loader mb-4"></div>
+        <p class="text-ptc font-semibold">กำลังประมวลผล...</p>
+    </div>
+
+    <header class="bg-ptc text-white shadow-md">
+        <div class="container mx-auto px-4 py-4 flex flex-col sm:flex-row items-center justify-between">
+            <div class="flex items-center gap-4 mb-4 sm:mb-0">
+                <img src="https://img5.pic.in.th/file/secure-sv1/att.fhD8kpe1bBQLSx0r-DvkM1SdXiVCbJxY-2Lz5gMQjuI.jpeg" alt="Logo" class="w-14 h-14 rounded-full border-2 border-white shadow-sm bg-white object-cover">
+                <div>
+                    <h1 class="text-2xl font-bold">วิทยาลัยเทคนิคพัทลุง</h1>
+                    <p class="text-sm text-red-100">ระบบจองห้องประชุมออนไลน์</p>
+                </div>
+            </div>
+            <nav class="flex gap-2 flex-wrap justify-center">
+                <button onclick="switchTab('dashboard')" id="btn-dashboard" class="tab-btn active px-4 py-2 hover:bg-crimson-900 rounded transition"><i class="fa-solid fa-chart-line mr-2"></i>แดชบอร์ด</button>
+                <button onclick="switchTab('booking')" id="btn-booking" class="tab-btn px-4 py-2 hover:bg-crimson-900 rounded transition"><i class="fa-solid fa-calendar-plus mr-2"></i>จองห้อง</button>
+                <button onclick="switchTab('admin')" id="btn-admin" class="tab-btn px-4 py-2 hover:bg-crimson-900 rounded transition"><i class="fa-solid fa-user-shield mr-2"></i>ผู้ดูแลระบบ</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-8 flex-grow">
+        
+        <section id="view-dashboard" class="block">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-1 space-y-6">
+                    <div class="bg-white p-6 rounded-lg shadow-sm border-t-4 border-ptc">
+                        <h2 class="text-lg font-bold text-ptc mb-4"><i class="fa-solid fa-bell mr-2"></i>สถานะวันนี้</h2>
+                        <div id="dashboard-summary" class="text-3xl font-bold text-gray-700">0 รายการ</div>
+                        <p class="text-gray-500 text-sm mt-2">การจองที่รออนุมัติและอนุมัติแล้ว</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-100 h-[450px] flex flex-col">
+                        <h2 class="text-lg font-bold text-ptc mb-4"><i class="fa-solid fa-list mr-2"></i>กำหนดการล่าสุด</h2>
+                        <div id="upcoming-list" class="space-y-4 overflow-y-auto pr-2 flex-grow">
+                            </div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-2 bg-white p-6 rounded-lg shadow-sm border border-gray-100">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-bold text-ptc"><i class="fa-regular fa-calendar-days mr-2"></i>ปฏิทินการจอง</h2>
+                        <div class="flex gap-4 items-center">
+                            <button onclick="changeMonth(-1)" class="text-gray-600 hover:text-ptc p-2"><i class="fa-solid fa-chevron-left"></i></button>
+                            <span id="calendar-month-year" class="font-bold w-32 text-center text-lg">เดือน ปี</span>
+                            <button onclick="changeMonth(1)" class="text-gray-600 hover:text-ptc p-2"><i class="fa-solid fa-chevron-right"></i></button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-7 gap-2 text-center font-semibold text-gray-600 mb-2 text-sm sm:text-base">
+                        <div>อา.</div><div>จ.</div><div>อ.</div><div>พ.</div><div>พฤ.</div><div>ศ.</div><div>ส.</div>
+                    </div>
+                    <div id="calendar-grid" class="grid grid-cols-7 gap-1 sm:gap-2">
+                        </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="view-booking" class="hidden max-w-3xl mx-auto">
+            <div class="bg-white p-6 sm:p-8 rounded-lg shadow-sm border-t-4 border-ptc">
+                <h2 class="text-xl sm:text-2xl font-bold text-ptc mb-6 text-center"><i class="fa-solid fa-pen-to-square mr-2"></i>แบบฟอร์มขออนุญาตใช้ห้องประชุม</h2>
+                <form id="booking-form" onsubmit="submitBooking(event)" class="space-y-5">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div>
+                            <label class="block text-sm font-semibold mb-1">1. ชื่อ - นามสกุล</label>
+                            <input type="text" id="f-name" required class="w-full px-4 py-2 border rounded focus:ring-2 focus:ring-ptc outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold mb-1">2. เบอร์โทรศัพท์</label>
+                            <input type="tel" id="f-phone" required class="w-full px-4 py-2 border rounded focus:ring-2 focus:ring-ptc outline-none">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold mb-1">3. ที่อยู่ / หน่วยงานภายนอก (ถ้ามี)</label>
+                        <input type="text" id="f-address" class="w-full px-4 py-2 border rounded focus:ring-2 focus:ring-ptc outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold mb-1">4. เเผนกวิชา / กลุ่มงาน</label>
+                        <input type="text" id="f-department" required class="w-full px-4 py-2 border rounded focus:ring-2 focus:ring-ptc outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold mb-1">5. เรื่องที่ประชุม/สัมมนา</label>
+                        <input type="text" id="f-topic" required class="w-full px-4 py-2 border rounded focus:ring-2 focus:ring-ptc outline-none">
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div>
+                            <label class="block text-sm font-semibold mb-1">6. จำนวนผู้เข้าร่วมประชุม (คน)</label>
+                            <input type="number" id="f-attendees" required min="1" class="w-full px-4 py-2 border rounded focus:ring-2 focus:ring-ptc outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold mb-1">7. สถานที่ / ห้องประชุม</label>
+                            <select id="f-room" required class="w-full px-4 py-2 border rounded focus:ring-2 focus:ring-ptc outline-none bg-white">
+                                <option value="">-- เลือกห้องประชุม --</option>
+                                <option value="ห้องประชุมฤทธิ์ดีเสนะวงศ์">ห้องประชุมฤทธิ์ดีเสนะวงศ์</option>
+                                <option value="ห้องประชุมระฆังทอง ๑">ห้องประชุมระฆังทอง ๑</option>
+                                <option value="ห้องประชุมระฆังทอง ๒">ห้องประชุมระฆังทอง ๒</option>
+                                <option value="ห้องประชุมอินทนิล">ห้องประชุมอินทนิล</option>
+                                <option value="ห้องประชุมปัญญานันทะ">ห้องประชุมปัญญานันทะ</option>
+                                <option value="ห้องประชุม Smart classroom">ห้องประชุม Smart classroom</option>
+                                <option value="ห้องประชุมเทพธาโร">ห้องประชุมเทพธาโร</option>
+                                <option value="ห้องประชุมปาริชาต แผนกวิชาการตลาด">ห้องประชุมปาริชาต แผนกวิชาการตลาด</option>
+                                <option value="ห้องประชุมสัมมนา แผนกวิชาบัญชี">ห้องประชุมสัมมนา แผนกวิชาบัญชี</option>
+                                <option value="โดมรวงผึ้ง">โดมรวงผึ้ง</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div>
+                            <label class="block text-sm font-semibold mb-1">8. วันเริ่มต้น เวลา</label>
+                            <input type="datetime-local" id="f-start" required class="w-full px-4 py-2 border rounded focus:ring-2 focus:ring-ptc outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold mb-1">9. วันสิ้นสุด เวลา</label>
+                            <input type="datetime-local" id="f-end" required class="w-full px-4 py-2 border rounded focus:ring-2 focus:ring-ptc outline-none">
+                        </div>
+                    </div>
+                    <div class="pt-4 text-center">
+                        <button type="submit" class="bg-ptc hover:bg-crimson-900 text-white font-bold py-3 px-10 rounded shadow transition w-full sm:w-auto">
+                            <i class="fa-solid fa-paper-plane mr-2"></i> ส่งคำขอจองห้องประชุม
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <section id="view-admin" class="hidden">
+            <div class="bg-white p-4 sm:p-6 rounded-lg shadow-sm border border-gray-100">
+                <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                    <h2 class="text-xl font-bold text-ptc"><i class="fa-solid fa-tasks mr-2"></i>จัดการการจองห้องประชุม</h2>
+                    <button onclick="exportCSV()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded shadow transition w-full md:w-auto">
+                        <i class="fa-solid fa-file-csv mr-2"></i>ดาวน์โหลด CSV
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse min-w-[800px]">
+                        <thead>
+                            <tr class="bg-gray-100 text-gray-700 text-sm">
+                                <th class="p-3 border-b">วันที่จอง</th>
+                                <th class="p-3 border-b">ผู้จอง</th>
+                                <th class="p-3 border-b">ห้องประชุม</th>
+                                <th class="p-3 border-b">เริ่ม - สิ้นสุด</th>
+                                <th class="p-3 border-b">สถานะ</th>
+                                <th class="p-3 border-b text-center">จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-table-body" class="text-sm">
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="text-center py-6 text-gray-500 text-sm bg-white mt-auto border-t">
+        &copy; 2026 ระบบจองห้องประชุม วิทยาลัยเทคนิคพัทลุง. All rights reserved.
+    </footer>
+
+    <script>
+        // ==========================================
+        // API URL ที่ดึงมาจาก Google Apps Script
+        // ==========================================
+        const API_URL = 'https://script.google.com/macros/s/AKfycbyC_atAm_yJKm8H4kPl5X2GJmX1hbNujNP9BD0EWp_xJ49JF1t7WcEHOshis6JlO2HoCw/exec';
+        
+        let globalData = [];
+        let currentDate = new Date();
+
+        // 1. Navigation
+        function switchTab(tabId) {
+            document.querySelectorAll('section').forEach(sec => sec.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active', 'border-white', 'text-white', 'bg-crimson-900');
+            });
+            
+            document.getElementById(`view-${tabId}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`btn-${tabId}`);
+            activeBtn.classList.add('active', 'bg-crimson-900', 'text-white');
+
+            if(tabId === 'dashboard' || tabId === 'admin') fetchData();
+        }
+
+        // 2. Fetch API Data
+        async function fetchData() {
+            showLoading(true);
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'get' })
+                });
+                const res = await response.json();
+                if(res.status === 'success') {
+                    globalData = res.data;
+                    renderDashboard();
+                    renderCalendar();
+                    renderAdminTable();
+                } else {
+                    console.error('API Error: ', res.message);
+                }
+            } catch (error) {
+                console.error("Fetch Error:", error);
+            }
+            showLoading(false);
+        }
+
+        // 3. Render Dashboard List
+        function renderDashboard() {
+            const listContainer = document.getElementById('upcoming-list');
+            listContainer.innerHTML = '';
+            let count = 0;
+
+            if (globalData.length === 0) {
+                listContainer.innerHTML = '<p class="text-gray-400 text-center py-4">ยังไม่มีข้อมูลการจอง</p>';
+            }
+
+            globalData.forEach(item => {
+                if(item.Status === 'อนุญาต' || item.Status === 'รอดำเนินการ') count++;
+                // แสดงรายการที่ไม่ถูกยกเลิกและยังไม่เสร็จสิ้น (แบบย่อ)
+                if(item.Status !== 'ยกเลิก') {
+                    const dStart = new Date(item.StartDateTime).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
+                    const color = getStatusColor(item.Status);
+                    listContainer.innerHTML += `
+                        <div class="border-l-4 p-3 bg-gray-50 rounded shadow-sm" style="border-color: ${color}">
+                            <div class="font-bold text-gray-800 text-sm sm:text-base">${item.Topic}</div>
+                            <div class="text-xs text-gray-500 mt-1"><i class="fa-solid fa-user mr-1"></i> ${item.Name} (${item.Department})</div>
+                            <div class="text-xs text-gray-500 mt-1"><i class="fa-solid fa-door-open mr-1"></i> ${item.Room}</div>
+                            <div class="text-xs text-gray-500 mt-1"><i class="fa-regular fa-clock mr-1"></i> ${dStart}</div>
+                            <span class="inline-block mt-2 text-[10px] sm:text-xs px-2 py-1 rounded text-white font-medium" style="background-color: ${color}">${item.Status}</span>
+                        </div>
+                    `;
+                }
+            });
+            document.getElementById('dashboard-summary').innerText = `${count} รายการ`;
+        }
+
+        // 4. Render Calendar View
+        function changeMonth(step) {
+            currentDate.setMonth(currentDate.getMonth() + step);
+            renderCalendar();
+        }
+
+        function renderCalendar() {
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            
+            const monthNames = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+            document.getElementById('calendar-month-year').innerText = `${monthNames[month]} ${year + 543}`;
+            
+            const grid = document.getElementById('calendar-grid');
+            grid.innerHTML = '';
+
+            for (let i = 0; i < firstDay; i++) {
+                grid.innerHTML += `<div class="p-1 sm:p-2 bg-gray-50 border border-gray-100 rounded opacity-50"></div>`;
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                // หาการจองในวันนี้
+                const todaysBookings = globalData.filter(item => {
+                    if(!item.StartDateTime) return false;
+                    const bDate = new Date(item.StartDateTime);
+                    return bDate.getFullYear() === year && bDate.getMonth() === month && bDate.getDate() === day && item.Status !== 'ยกเลิก';
+                });
+
+                let badges = '';
+                todaysBookings.forEach(b => {
+                    const color = getStatusColor(b.Status);
+                    badges += `<div class="text-[9px] sm:text-[10px] text-white rounded px-1 mt-1 truncate" style="background-color: ${color}" title="${b.Room} - ${b.Topic}">${b.Room}</div>`;
+                });
+
+                const isToday = (day === new Date().getDate() && month === new Date().getMonth() && year === new Date().getFullYear());
+                const bgClass = isToday ? 'bg-red-50 border-ptc border-2' : 'bg-white border-gray-100';
+
+                grid.innerHTML += `
+                    <div class="p-1 sm:p-2 border rounded min-h-[60px] sm:min-h-[80px] ${bgClass} overflow-hidden">
+                        <div class="text-right text-xs sm:text-sm ${isToday ? 'font-bold text-ptc' : 'text-gray-600'}">${day}</div>
+                        ${badges}
+                    </div>
+                `;
+            }
+        }
+
+        // 5. Submit Form (POST Add)
+        async function submitBooking(e) {
+            e.preventDefault();
+            const start = new Date(document.getElementById('f-start').value);
+            const end = new Date(document.getElementById('f-end').value);
+
+            if(end <= start) {
+                alert("เวลาสิ้นสุดต้องมากกว่าเวลาเริ่มต้น");
+                return;
+            }
+
+            const payload = {
+                action: 'add',
+                data: {
+                    name: document.getElementById('f-name').value,
+                    phone: document.getElementById('f-phone').value,
+                    address: document.getElementById('f-address').value || '-',
+                    department: document.getElementById('f-department').value,
+                    topic: document.getElementById('f-topic').value,
+                    attendees: document.getElementById('f-attendees').value,
+                    room: document.getElementById('f-room').value,
+                    start: document.getElementById('f-start').value,
+                    end: document.getElementById('f-end').value
+                }
+            };
+
+            showLoading(true);
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
+                });
+                const res = await response.json();
+                if(res.status === 'success') {
+                    alert('ส่งคำขอจองห้องประชุมเรียบร้อยแล้ว');
+                    document.getElementById('booking-form').reset();
+                    switchTab('dashboard');
+                } else {
+                    alert('เกิดข้อผิดพลาด: ' + res.message);
+                }
+            } catch (error) {
+                alert('เกิดข้อผิดพลาดในการเชื่อมต่อ กรุณาลองใหม่อีกครั้ง');
+            }
+            showLoading(false);
+        }
+
+        // 6. Admin Table
+        function renderAdminTable() {
+            const tbody = document.getElementById('admin-table-body');
+            tbody.innerHTML = '';
+            
+            if (globalData.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-gray-400">ไม่มีข้อมูลการจอง</td></tr>';
+                return;
+            }
+
+            globalData.forEach(item => {
+                const reqDate = new Date(item.Timestamp).toLocaleDateString('th-TH');
+                const start = new Date(item.StartDateTime).toLocaleString('th-TH', {dateStyle:'short', timeStyle:'short'});
+                const end = new Date(item.EndDateTime).toLocaleString('th-TH', {dateStyle:'short', timeStyle:'short'});
+                
+                tbody.innerHTML += `
+                    <tr class="border-b hover:bg-gray-50">
+                        <td class="p-3 align-top">${reqDate}</td>
+                        <td class="p-3 align-top"><b>${item.Name}</b><br><span class="text-xs text-gray-500">${item.Department}</span><br><span class="text-xs text-gray-400"><i class="fa-solid fa-phone text-[10px]"></i> ${item.Phone}</span></td>
+                        <td class="p-3 align-top">${item.Room}<br><span class="text-xs text-gray-500">ผู้เข้าร่วม: ${item.Attendees} คน</span></td>
+                        <td class="p-3 text-xs align-top">${start} -<br>${end}</td>
+                        <td class="p-3 align-top">
+                            <select onchange="updateStatus('${item.ID}', this.value)" class="border p-1 rounded text-xs outline-none focus:ring-1 focus:ring-ptc bg-white w-full">
+                                ${['รอดำเนินการ', 'อนุญาต', 'เเก้ไข', 'เสร็จสิ้น', 'ยกเลิก'].map(opt => 
+                                    `<option value="${opt}" ${item.Status === opt ? 'selected' : ''}>${opt}</option>`
+                                ).join('')}
+                            </select>
+                        </td>
+                        <td class="p-3 text-center align-top">
+                            <button onclick="deleteBooking('${item.ID}')" class="text-red-500 hover:bg-red-100 p-2 rounded transition" title="ลบรายการ"><i class="fa-solid fa-trash-can"></i></button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        // 7. Admin Actions
+        async function updateStatus(id, newStatus) {
+            showLoading(true);
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'update_status', id: id, status: newStatus })
+                });
+                const res = await response.json();
+                if(res.status === 'success') {
+                    fetchData();
+                } else {
+                    alert('อัปเดตสถานะไม่สำเร็จ: ' + res.message);
+                    showLoading(false);
+                }
+            } catch(e) { 
+                alert("เกิดข้อผิดพลาดในการเชื่อมต่อ"); 
+                showLoading(false); 
+            }
+        }
+
+        async function deleteBooking(id) {
+            if(!confirm("คุณต้องการลบประวัติการจองนี้ใช่หรือไม่? ข้อมูลจะไม่สามารถกู้คืนได้")) return;
+            showLoading(true);
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: 'delete', id: id })
+                });
+                const res = await response.json();
+                if(res.status === 'success') {
+                    fetchData();
+                } else {
+                    alert('ลบข้อมูลไม่สำเร็จ: ' + res.message);
+                    showLoading(false);
+                }
+            } catch(e) { 
+                alert("เกิดข้อผิดพลาดในการเชื่อมต่อ"); 
+                showLoading(false); 
+            }
+        }
+
+        // 8. CSV Export (Client Side)
+        function exportCSV() {
+            if(globalData.length === 0) return alert('ยังไม่มีข้อมูลสำหรับดาวน์โหลด');
+            
+            // เลือกและแปลหัวคอลัมน์ให้เป็นภาษาไทย
+            const headers = ["ไอดี", "วันที่ทำรายการ", "ชื่อ-สกุล", "ที่อยู่", "เบอร์โทร", "แผนก/กลุ่มงาน", "หัวข้อประชุม", "จำนวนผู้เข้าร่วม", "ห้องประชุม", "เริ่มเวลา", "สิ้นสุดเวลา", "สถานะ"];
+            const rawHeaders = Object.keys(globalData[0]);
+            
+            let csvContent = "\uFEFF" + headers.join(",") + "\n"; // Add BOM for Thai Excel support
+            
+            globalData.forEach(obj => {
+                const row = rawHeaders.map(header => {
+                    let val = obj[header] || "";
+                    if (header === "Timestamp" || header === "StartDateTime" || header === "EndDateTime") {
+                         val = val ? new Date(val).toLocaleString('th-TH') : "";
+                    }
+                    return `"${String(val).replace(/"/g, '""')}"`;
+                });
+                csvContent += row.join(",") + "\n";
+            });
+            
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", `รายงานการจองห้องประชุม_${new Date().toISOString().slice(0,10)}.csv`);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // Utilities
+        function getStatusColor(status) {
+            switch(status) {
+                case 'อนุญาต': return '#16a34a'; // เขียว
+                case 'รอดำเนินการ': return '#f59e0b'; // ส้ม
+                case 'เเก้ไข': return '#3b82f6'; // น้ำเงิน
+                case 'เสร็จสิ้น': return '#14b8a6'; // เขียวอมฟ้า
+                case 'ยกเลิก': return '#ef4444'; // แดง
+                default: return '#6b7280'; // เทา
+            }
+        }
+        function showLoading(show) {
+            document.getElementById('loading-overlay').style.display = show ? 'flex' : 'none';
+        }
+
+        // Init
+        window.onload = () => switchTab('dashboard');
+
+    </script>
+</body>
+</html>
